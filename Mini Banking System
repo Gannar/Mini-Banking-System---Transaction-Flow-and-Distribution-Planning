@@ -1,0 +1,101 @@
+✅ Part 1 – Transaction Management (Conceptual)
+1️⃣ Concurrency Issue
+When two users transfer money involving the same account at the same time, the main problem is:
+🔴 Lost Update
+Both transactions read the same initial balance, update it independently, and one update overwrites the other → incorrect final balance.
+
+2️⃣ Locking Mechanism
+Use Exclusive Locks (X-locks) on the account row being updated.
+Reading balances only → Shared lock (S-lock)
+Transferring money (update) → Exclusive lock (X-lock)
+This prevents two transactions from modifying the same account at the same time.
+
+3️⃣ Pessimistic vs Optimistic Locking
+✅ Pessimistic Locking is better here.
+Why?
+Banking systems are highly conflict-prone
+Incorrect balances are unacceptable
+It’s safer to block other transactions than to risk conflicts and rollbacks
+👉 Optimistic locking is better for low-conflict systems (like social media likes), not money 
+
+4️⃣ Schedule Table (Safe vs Unsafe)
+Assume both transactions modify Account A.
+
+| Step | Transaction T1         | Transaction T2         | Safe? |
+| ---- | ---------------------- | ---------------------- | ----- |
+| 1    | Read Balance(A) = 1000 |                        | ❌     |
+| 2    |                        | Read Balance(A) = 1000 | ❌     |
+| 3    | Write Balance(A) = 800 |                        | ❌     |
+| 4    |                        | Write Balance(A) = 900 | ❌     |
+🔴 Unsafe Schedule (Lost Update)
+Final balance becomes 900 instead of 700.
+✔️ Safe Schedule with Locking
+| Step | Transaction T1     | Transaction T2     | Safe? |
+| ---- | ------------------ | ------------------ | ----- |
+| 1    | X-lock(A)          |                    | ✅     |
+| 2    | Read(A) = 1000     |                    | ✅     |
+| 3    | Write(A) = 800     |                    | ✅     |
+| 4    | Commit + Unlock(A) |                    | ✅     |
+| 5    |                    | X-lock(A)          | ✅     |
+| 6    |                    | Read(A) = 800      | ✅     |
+| 7    |                    | Write(A) = 700     | ✅     |
+| 8    |                    | Commit + Unlock(A) | ✅     |
+✔️ Final balance = 700 → correct and safe
+
+✅ Part 2 – Distributed Database Planning (High-Level)
+1️⃣ Horizontal Fragmentation (Customers Table)
+Fragment by branch location:
+Customers_Tunis → customers registered in Tunis
+Customers_Sousse → customers registered in Sousse
+Customers_Sfax → customers registered in Sfax
+Example rule:
+Customers_Tunis = SELECT * FROM Customers WHERE Branch = 'Tunis'
+
+This improves:
+Local access speed
+Lower network traffic
+Better scalability
+
+2️⃣ Vertical Fragmentation (Separate Sensitive / Rarely Used Column)
+
+Split off something like:
+
+✅ Customer email / login info / password hash
+Example:
+Customers_Main
+customer_id
+name
+address
+branch
+Customers_Auth
+customer_id
+email
+password_hash
+✔️ Benefits:
+Better security
+Faster queries for daily operations
+Less sensitive data exposure
+
+3️⃣ Data to Replicate Across All Branches
+✅ Account balances
+✅ Basic customer info
+Why replicate?
+Customers may use any branch
+Tellers need fast local reads
+Avoid delays if one branch server is slow or down
+❌ Transaction history doesn’t need full replication everywhere (too large & heavy)
+
+4️⃣ Static vs Dynamic Allocation for Transaction History
+✅ Dynamic Allocation
+Why?
+Transaction history grows fast
+Some branches will generate more data
+Dynamic allocation allows:
+Load balancing
+Storage scaling
+Moving old records to archives
+Static allocation would become inefficient over time as some branches grow faster than others.
+
+
+
+
